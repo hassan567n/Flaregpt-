@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" data-theme="emerald">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FlareGPT — الدخول</title>
+  <link rel="stylesheet" href="/static/style.css" />
+  <link rel="icon" type="image/png" href="/static/favicon.png" />
+  <link rel="manifest" href="/static/manifest.json" />
+  <meta name="theme-color" content="#10b981" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <link rel="apple-touch-icon" href="/static/icon-192.png" />
+</head>
+<body class="gpt-auth-bg">
+  <div class="gpt-auth-box">
+    <div class="gpt-brand-wrap"><img src="/static/flaregpt-logo.png" alt="FlareGPT" class="gpt-auth-logo" /></div>
+    <h1 class="gpt-auth-title" id="auth-heading">مرحباً بك</h1>
+    <p class="gpt-auth-desc" id="auth-desc">سجّل دخولك أو أنشئ حساباً جديداً للمتابعة.</p>
+
+    <div class="gpt-seg">
+      <button type="button" id="tab-login" class="gpt-seg-btn active" onclick="switchTab('login')">تسجيل الدخول</button>
+      <button type="button" id="tab-register" class="gpt-seg-btn" onclick="switchTab('register')">إنشاء حساب</button>
+    </div>
+
+    <form id="auth-form" onsubmit="submitAuth(event)" class="gpt-auth-form">
+      <label class="gpt-field-label" for="username">اسم المستخدم</label>
+      <input id="username" class="gpt-input" type="text" placeholder="أدخل اسم المستخدم" autocomplete="username" required />
+
+      <label class="gpt-field-label" for="password">كلمة المرور</label>
+      <input id="password" class="gpt-input" type="password" placeholder="أدخل كلمة المرور" autocomplete="current-password" required />
+
+      <button type="submit" class="gpt-submit-btn" id="auth-submit">متابعة</button>
+    </form>
+
+    <div id="auth-error" class="gpt-auth-error"></div>
+  </div>
+
+  <script>
+    let authMode = "login";
+    function switchTab(next) {
+      authMode = next;
+      const isLogin = next === "login";
+      document.getElementById("tab-login").classList.toggle("active", isLogin);
+      document.getElementById("tab-register").classList.toggle("active", !isLogin);
+      document.getElementById("auth-heading").textContent = isLogin ? "مرحباً بك" : "أنشئ حسابك";
+      document.getElementById("auth-desc").textContent = isLogin
+        ? "سجّل دخولك أو أنشئ حساباً جديداً للمتابعة."
+        : "اختر اسم مستخدم وكلمة مرور لحفظ محادثاتك وملفاتك.";
+      document.getElementById("password").setAttribute("autocomplete", isLogin ? "current-password" : "new-password");
+      document.getElementById("auth-submit").textContent = isLogin ? "متابعة" : "إنشاء الحساب";
+      document.getElementById("auth-error").textContent = "";
+    }
+
+    async function submitAuth(e) {
+      e.preventDefault();
+      const errEl = document.getElementById("auth-error");
+      errEl.textContent = "";
+      const username = document.getElementById("username").value.trim();
+      const password = document.getElementById("password").value.trim();
+      try {
+        const res = await fetch(authMode === "login" ? "/api/login" : "/api/register", {
+          method: "POST",
+          headers: {"Content-Type": "application/json"},
+          body: JSON.stringify({username, password})
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          errEl.textContent = data.error || "تعذر إتمام العملية";
+          return;
+        }
+        window.location.href = "/";
+      } catch {
+        errEl.textContent = "تعذر الاتصال بالسيرفر";
+      }
+    }
+  </script>
+  <script>
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("/static/sw.js", { scope: "/" }).catch(() => {});
+      });
+    }
+  </script>
+</body>
+</html>

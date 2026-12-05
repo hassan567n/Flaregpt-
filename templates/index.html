@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" data-theme="emerald" data-motion="smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content" />
+  <title>FlareGPT</title>
+  <link rel="stylesheet" href="/static/style.css" />
+  <link rel="icon" type="image/png" href="/static/favicon.png" />
+  <link rel="manifest" href="/static/manifest.json" />
+  <meta name="theme-color" content="#10b981" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <link rel="apple-touch-icon" href="/static/icon-192.png" />
+</head>
+<body class="gpt-shell">
+  <div id="sidebar-backdrop" class="sidebar-backdrop" onclick="toggleSidebar(false)"></div>
+
+  <aside id="sidebar" class="sidebar">
+    <div class="sidebar-top">
+      <button type="button" class="new-chat-btn" onclick="createNewConversation()">+ محادثة جديدة</button>
+      <button type="button" class="icon-btn" onclick="toggleSidebar(false)">✕</button>
+    </div>
+    <div id="conv-list" class="conv-list"></div>
+    <div class="sidebar-bottom">
+      <button type="button" class="side-action-btn" onclick="openSettings()">إعدادات FlareGPT</button>
+      <div class="user-row">
+        <span>@{{ username }}</span>
+        <button type="button" class="mini-danger" onclick="logout()">خروج</button>
+      </div>
+    </div>
+  </aside>
+
+  <div class="main-pane">
+    <header class="gpt-header">
+      <div class="header-left">
+        <button type="button" class="icon-btn" onclick="toggleSidebar()">☰</button>
+        <img src="/static/flaregpt-logo.png" alt="FlareGPT" class="gpt-header-logo" />
+      </div>
+
+      <div class="header-selects">
+        <div class="custom-select" data-target="mode-select">
+          <button type="button" class="select-trigger"><strong id="label-mode">{{ modes['general'] }}</strong><span>▾</span></button>
+          <div class="select-menu">
+            {% for k, v in modes.items() %}
+            <div class="select-option {% if k == 'general' %}selected{% endif %}" data-value="{{ k }}" data-label="{{ v }}">{{ v }}</div>
+            {% endfor %}
+          </div>
+          <input type="hidden" id="mode-select" value="general" />
+        </div>
+
+        <div class="custom-select" data-target="voice-select">
+          <button type="button" class="select-trigger"><strong id="label-voice">{{ voices['ar_female'] }}</strong><span>▾</span></button>
+          <div class="select-menu">
+            {% for k, v in voices.items() %}
+            <div class="select-option {% if k == 'ar_female' %}selected{% endif %}" data-value="{{ k }}" data-label="{{ v }}">{{ v }}</div>
+            {% endfor %}
+          </div>
+          <input type="hidden" id="voice-select" value="ar_female" />
+        </div>
+
+        <div class="custom-select" data-target="aspect-select">
+          <button type="button" class="select-trigger"><strong id="label-aspect">1:1</strong><span>▾</span></button>
+          <div class="select-menu">
+            <div class="select-option selected" data-value="1:1" data-label="1:1">1:1 مربع</div>
+            <div class="select-option" data-value="16:9" data-label="16:9">16:9 عريض</div>
+            <div class="select-option" data-value="9:16" data-label="9:16">9:16 طولي</div>
+          </div>
+          <input type="hidden" id="aspect-select" value="1:1" />
+        </div>
+
+        <div class="custom-select" data-target="style-select">
+          <button type="button" class="select-trigger"><strong id="label-style">realistic</strong><span>▾</span></button>
+          <div class="select-menu">
+            {% for st in styles %}
+            <div class="select-option {% if st == 'realistic' %}selected{% endif %}" data-value="{{ st }}" data-label="{{ st }}">{{ st }}</div>
+            {% endfor %}
+          </div>
+          <input type="hidden" id="style-select" value="realistic" />
+        </div>
+      </div>
+    </header>
+
+    <main id="chat-feed" class="chat-feed"></main>
+
+    <footer class="gpt-footer">
+      <div class="composer-card">
+        <div class="composer-chips">
+          <label class="chip-check"><input type="checkbox" id="auto-tts" /> نطق الرد</label>
+          <label class="chip-check"><input type="checkbox" id="enhance-prompt" checked /> تحسين الوصف</label>
+          <button type="button" class="chip-btn" onclick="generateImageAction()">إنشاء صورة</button>
+          <button type="button" class="chip-btn" onclick="generateAudioAction()">إنشاء صوت</button>
+        </div>
+        <div class="input-row">
+          <textarea id="prompt-input" rows="1" placeholder="راسل FlareGPT..."></textarea>
+          <button type="button" class="send-circle" id="send-btn" onclick="sendMessage()">➤</button>
+        </div>
+      </div>
+    </footer>
+  </div>
+
+  <div id="settings-modal" class="modal-overlay" onclick="closeSettings(event)">
+    <div class="settings-sheet" onclick="event.stopPropagation()">
+      <div class="settings-head">
+        <h2>إعدادات FlareGPT</h2>
+        <button type="button" class="close-x" onclick="closeSettings()">✕</button>
+      </div>
+
+      <div class="setting-group">
+        <div class="setting-title">نظام الألوان</div>
+        <div class="theme-pills">
+          <button type="button" class="theme-pill active" data-theme-val="emerald" onclick="setTheme('emerald')">زمردي</button>
+          <button type="button" class="theme-pill" data-theme-val="purple" onclick="setTheme('purple')">بنفسجي</button>
+          <button type="button" class="theme-pill" data-theme-val="amber" onclick="setTheme('amber')">عنبرى</button>
+        </div>
+      </div>
+
+      <div class="setting-group">
+        <div class="setting-title">الأنيميشن والحركة</div>
+        <select id="motion-select" class="native-select" onchange="setMotion(this.value)">
+          <option value="smooth" selected>سلس وحيوي</option>
+          <option value="fast">سريع ومباشر</option>
+          <option value="none">بدون حركة</option>
+        </select>
+      </div>
+
+      <div class="setting-group">
+        <div class="setting-title">لغة الرد المفضلة</div>
+        <select id="lang-select" class="native-select">
+          <option value="auto" selected>تلقائي (كل اللغات)</option>
+          <option value="ar">العربية</option>
+          <option value="en">English</option>
+        </select>
+      </div>
+
+      <div class="setting-group danger-box">
+        <div class="setting-title">حذف جميع المحادثات</div>
+        <button type="button" class="delete-all-btn" onclick="clearAllChats()">حذف الكل</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/static/app.js"></script>
+  <script>
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("/static/sw.js", { scope: "/" }).catch(() => {});
+      });
+    }
+  </script>
+</body>
+</html>
